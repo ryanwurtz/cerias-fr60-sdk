@@ -18,7 +18,7 @@ target_compile_options(fr60_sdk PRIVATE "-O${FR60_OPT_LEVEL}" -g -ffreestanding 
     -ffunction-sections -fdata-sections)
 
 # add program target
-option(FR60_INCLUDE_STARTUP "Include crt0.S runtime initialization" OFF)
+option(FR60_INCLUDE_STARTUP "Include crt0.S runtime initialization" ON)
 if(NOT DEFINED FR60_TEST_PROGRAM)
     set(FR60_TEST_PROGRAM "multest")
 endif()
@@ -62,5 +62,5 @@ foreach(archive IN ITEMS libc.a libm.a)
 endforeach()
 set_target_properties(${FR60_TEST_PROGRAM} PROPERTIES
     SUFFIX ".elf"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../tests/output/${FR60_TEST_PROGRAM}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../tests/output/${FR60_TEST_PROGRAM}-O${FR60_OPT_LEVEL}"
 )
