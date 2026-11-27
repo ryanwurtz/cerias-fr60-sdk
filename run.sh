@@ -14,6 +14,7 @@ Usage: ./run.sh COMMAND [ARGS...]
   decompile [TEST] [--elf]                    Decompile all compiled tests or one named test
   emulate TEST [--trace] [--max-instructions N]
                                              Run a compiled test in the emulator
+  unit                                       Compare FR60 fixture cases with Ghidra disassembly
   coverage                                   Report instruction forms in compiled tests
   all [--no-startup] [-OLEVEL] [--elf]        Compile all tests, then decompile
   clean                                      Remove test builds, outputs, and the Ghidra project
@@ -35,6 +36,7 @@ case "$action" in
     compile)         exec "$scripts/compile_tests.sh" "$@" ;;
     decompile)       exec "$scripts/decompile_tests.sh" "$@" ;;
     emulate)         exec "$scripts/emulate.sh" "$@" ;;
+    unit)            exec "$scripts/run_unit_tests.py" "$@" ;;
     coverage)        exec "$scripts/coverage.py" "$@" ;;
     all)
         compile_args=()
@@ -49,10 +51,10 @@ case "$action" in
         "$scripts/compile_tests.sh" "${compile_args[@]}"
         exec "$scripts/decompile_tests.sh" "${decompile_args[@]}"
         ;;
-    clean|-c)
+    clean)
         if (( $# )); then echo "Usage: ./run.sh clean" >&2; exit 2; fi
         rm -rf -- "$root/ghidra_proj" "$root/build" "$root/tests/output"
         ;;
-    help|-h|--help) usage ;;
+    help) usage ;;
     *) echo "Unknown command: $action" >&2; usage >&2; exit 2 ;;
 esac
