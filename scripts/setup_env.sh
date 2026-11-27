@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
+set -euo pipefail
+if (( $# )); then printf 'Unexpected argument: %s\n' "$1" >&2; exit 2; fi
+cd "$(dirname "$0")/.."
+
+downloads="$PWD/.tools/downloads"
+build_dir=.tools/build
+prefix="$PWD/.tools/cross"
+jobs=${JOBS:-$(nproc)}
+export PATH="$prefix/bin:$PATH"
 
 install_host_packages() {
     local packages=(build-essential curl ca-certificates unzip openjdk-21-jdk xz-utils
         flex bison texinfo libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev git pkg-config
         cmake ninja-build clang libclang-dev protobuf-compiler libprotobuf-dev
         device-tree-compiler python3 python3-pip python3-virtualenv direnv gdb-multiarch valgrind)
-    local package missing=()
-    for package in "${packages[@]}"; do
-        if [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) != installed ]]; then
-            missing+=("$package")
-        fi
-    done
-    if (( ${#missing[@]} )); then
-        local sudo=()
-        if (( EUID != 0 )); then sudo=(sudo); fi
-        "${sudo[@]}" apt-get update
-        "${sudo[@]}" apt-get install -y "${missing[@]}"
-    fi
+    local sudo=()
+    if (( EUID != 0 )); then sudo=(sudo); fi
+    "${sudo[@]}" apt-get update
+    "${sudo[@]}" apt-get install -y --no-upgrade "${packages[@]}"
 }
 
 download() {
@@ -34,19 +35,15 @@ ghidra_ready() {
 }
 
 ensure_ghidra() {
-    if ghidra_ready "$ghidra_dir"; then
+    if ghidra_ready .tools/ghidra; then
         return
     fi
-    if [[ -n ${GHIDRA_INSTALL_DIR:-} ]]; then
-        echo "Incomplete Ghidra installation at $ghidra_dir" >&2
-        return 1
-    fi
     local release=ghidra_12.1.4_PUBLIC archive=ghidra_12.1.4_PUBLIC_20260921.zip
-    if ! ghidra_ready "$tools_dir/$release"; then
+    if ! ghidra_ready ".tools/$release"; then
         download "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.1.4_build/$archive" "$downloads/$archive"
-        unzip -qo "$downloads/$archive" -d "$tools_dir"
+        unzip -qo "$downloads/$archive" -d .tools
     fi
-    ln -sfnT "$release" "$ghidra_dir"
+    ln -sfnT "$release" .tools/ghidra
 }
 
 unpack_source() {
@@ -57,12 +54,15 @@ unpack_source() {
     fi
 }
 
-ensure_binutils() (
-    local tool ready=true
+binutils_ready() {
+    local tool
     for tool in as ld ar ranlib nm objcopy objdump; do
-        if ! "$prefix/bin/fr30-elf-$tool" --version >/dev/null 2>&1; then ready=false; fi
+        "$prefix/bin/fr30-elf-$tool" --version >/dev/null 2>&1 || return 1
     done
-    if "$ready"; then return; fi
+}
+
+ensure_binutils() (
+    binutils_ready && return
     unpack_source binutils-2.43 https://ftp.gnu.org/gnu/binutils/binutils-2.43.tar.xz
     mkdir -p "$build_dir/binutils-build"
     cd "$build_dir/binutils-build"
@@ -110,16 +110,16 @@ ensure_newlib() (
 )
 
 ensure_styx() (
-    if [[ ! -f "$proj_dir/styx-emulator/justfile" ]]; then
-        git -C "$proj_dir" submodule update --init -- styx-emulator
+    if [[ ! -f styx-emulator/justfile ]]; then
+        git submodule update --init -- styx-emulator
     fi
-    cd "$proj_dir/styx-emulator"
+    cd styx-emulator
     export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
     if ! command -v rustup >/dev/null; then
         download https://sh.rustup.rs "$downloads/rustup-init.sh"
         sh "$downloads/rustup-init.sh" -y --no-modify-path --default-toolchain none
     fi
-    # Resolve this checkout's rust-toolchain.toml, including its components.
+
     rustup show active-toolchain
     local crate binary installed manifest hook backup
     local crates=(cargo-nextest@0.9.35 cargo-llvm-cov@0.6.16 cargo-valgrind@2.2.1
@@ -155,37 +155,16 @@ ensure_styx() (
     fi
 )
 
-setup() {
-    local proj_dir tools_dir downloads build_dir prefix jobs ghidra_dir
-    proj_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-    tools_dir="$proj_dir/.tools"
-    downloads="$tools_dir/downloads"
-    build_dir="$tools_dir/build"
-    prefix="$tools_dir/cross"
-    ghidra_dir=${GHIDRA_INSTALL_DIR:-$tools_dir/ghidra}
-    jobs=${JOBS:-$(nproc)}
-    export PATH="$prefix/bin:$PATH"
-    mkdir -p "$build_dir"
+mkdir -p "$build_dir"
 
-    echo "Checking host packages..."
-    install_host_packages
-    echo "Checking Ghidra..."
-    ensure_ghidra
-    echo "Checking FR30 binutils, GCC and newlib..."
-    ensure_binutils
-    ensure_gcc
-    ensure_newlib
-    echo "Checking Styx development dependencies..."
-    ensure_styx
-    echo "Setup complete."
-}
-
-if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-    set -euo pipefail
-    if (( $# )); then
-        echo "Usage: $0"
-        [[ $# == 1 && ( $1 == -h || $1 == --help ) ]] && exit 0
-        exit 2
-    fi
-    setup
-fi
+echo "Checking host packages..."
+install_host_packages
+echo "Checking Ghidra..."
+ensure_ghidra
+echo "Checking FR30 binutils, GCC and newlib..."
+ensure_binutils
+ensure_gcc
+ensure_newlib
+echo "Checking Styx development dependencies..."
+ensure_styx
+echo "Setup complete."

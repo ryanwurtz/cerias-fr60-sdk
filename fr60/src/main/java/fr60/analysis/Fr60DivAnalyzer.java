@@ -2,25 +2,13 @@ package fr60.analysis;
 
 import ghidra.app.services.*;
 import ghidra.app.util.importer.MessageLog;
-import ghidra.program.model.address.Address;
-import ghidra.program.model.address.AddressSet;
-import ghidra.program.model.address.AddressSetView;
-import ghidra.program.model.listing.Function;
-import ghidra.program.model.listing.FunctionManager;
-import ghidra.program.model.listing.Function.FunctionUpdateType;
-import ghidra.program.model.listing.ParameterImpl;
-import ghidra.program.model.listing.ReturnParameterImpl;
-import ghidra.program.model.data.DataType;
-import ghidra.program.model.data.IntegerDataType;
-import ghidra.program.model.data.UnsignedIntegerDataType;
 import ghidra.program.database.function.OverlappingFunctionException;
+import ghidra.program.model.address.*;
+import ghidra.program.model.data.*;
+import ghidra.program.model.listing.*;
+import ghidra.program.model.listing.Function.FunctionUpdateType;
 import ghidra.program.model.symbol.SourceType;
-import ghidra.util.exception.DuplicateNameException;
-import ghidra.util.exception.InvalidInputException;
-import ghidra.program.model.listing.Instruction;
-import ghidra.program.model.listing.InstructionIterator;
-import ghidra.program.model.listing.Program;
-import ghidra.util.exception.CancelledException;
+import ghidra.util.exception.*;
 import ghidra.util.task.TaskMonitor;
 
 public class Fr60DivAnalyzer extends AbstractAnalyzer {

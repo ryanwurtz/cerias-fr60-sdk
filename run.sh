@@ -6,24 +6,15 @@ scripts="$root/scripts"
 
 usage() {
     cat <<'HELP'
-Usage: ./run.sh COMMAND [ARGS...]
-
-  setup                                      Install missing environment dependencies
-  build_extension                            Clean, rebuild, and install the FR60 module
-  compile [TEST] [--no-startup] [-OLEVEL]     Compile all tests or one named test
-  decompile [TEST] [--elf]                    Decompile all compiled tests or one named test
-  emulate TEST [--trace] [--max-instructions N]
-                                             Run a compiled test in the emulator
-  unit                                       Compare FR60 fixture cases with Ghidra disassembly
-  coverage                                   Report instruction forms in compiled tests
-  all [--no-startup] [-OLEVEL] [--elf]        Compile all tests, then decompile
-  clean                                      Remove test builds, outputs, and the Ghidra project
-  help                                       Show this help
-
-Examples:
-  ./run.sh compile multiply -O2
-  ./run.sh emulate multiply-O2 --trace --max-instructions 10000
-  ./run.sh decompile multiply-O2 --elf
+  setup                                              Install missing env deps
+  build                                              Rebuild and install the fr60 module
+  compile [TEST] [--no-startup] [-OLEVEL]            Compile all tests or one named test
+  decompile [PROGRAM] [--elf]                        Decompile all builds or one named test
+  emulate [PROGRAM] [--trace] [--max-instructions N] Run a compiled test in the emulator
+  unit                                               Run disassembler on all 165 unit tests
+  coverage                                           Count used instrs in real C tests
+  all [--no-startup] [-OLEVEL] [--elf]               Compile all tests, then decompile
+  clean                                              Remove all builds/outputs/ghidra proj
 HELP
 }
 
@@ -32,7 +23,7 @@ action=$1
 shift
 case "$action" in
     setup)           exec "$scripts/setup_env.sh" "$@" ;;
-    build_extension) exec "$scripts/build_extension.sh" "$@" ;;
+    build) exec "$scripts/build_extension.sh" "$@" ;;
     compile)         exec "$scripts/compile_tests.sh" "$@" ;;
     decompile)       exec "$scripts/decompile_tests.sh" "$@" ;;
     emulate)         exec "$scripts/emulate.sh" "$@" ;;
