@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from shutil import copyfile
 from sys import argv, stderr
 from tempfile import TemporaryDirectory
 
@@ -70,10 +71,12 @@ def compare(cases, symbols, lengths, listing):
         passed = size is not None and actual_size == size and canonical(expected, symbols) == canonical(actual, {})
         failures += not passed
         where = f"0x{address:x}" if address is not None else "missing symbol"
-        print(f"{'PASS' if passed else 'FAIL'} {name} ({where})")
+        status = "PASS" if passed else "FAIL"
+        print(f"{status} {name} ({where})")
         print(f"  expected: {expected} [{size} bytes]")
         print(f"  Ghidra:   {actual} [{actual_size} bytes]\n")
-    print(f"{len(cases) - failures}/{len(cases)} cases passed, {failures} failed.")
+    summary = f"{len(cases) - failures}/{len(cases)} cases passed, {failures} failed."
+    print(summary)
     return bool(failures)
 
 def run(work):
@@ -108,7 +111,11 @@ def run(work):
     ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if result.returncode or not listing.is_file():
         raise SystemExit(result.stdout)
-    return compare(cases, symbols, lengths, listing)
+    output = root / "tests/output/unit/disassembly.S"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    copyfile(listing, output)
+    print(f"Disassembly saved to {output}")
+    return compare(cases, symbols, lengths, output)
 
 
 if __name__ == "__main__":
