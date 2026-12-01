@@ -1,0 +1,13 @@
+<dwarf>
+    <register_mappings>
+        <register_mapping dwarf="0" ghidra="r0" auto_count="13"/>
+        <register_mapping dwarf="13" ghidra="AC"/>
+        <register_mapping dwarf="14" ghidra="FP"/>
+        <register_mapping dwarf="15" ghidra="SP" stackpointer="true"/>
+        <!-- GCC's logical return-address column 21 starts in physical register 17. -->
+        <register_mapping dwarf="17" ghidra="RP"/>
+        <register_mapping dwarf="18" ghidra="MDH"/>
+        <register_mapping dwarf="19" ghidra="MDL"/>
+    </register_mappings>
+    <call_frame_cfa value="0"/>
+</dwarf>

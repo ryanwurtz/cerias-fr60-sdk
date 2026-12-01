@@ -61,5 +61,5 @@ SECTIONS
     ASSERT(__heap_limit <= __stack_bottom,
        "RAM overflow: heap overlaps stack")
 
-   /DISCARD/ : { *(.comment) *(.debug*) }
+   /DISCARD/ : { *(.comment) }
 }

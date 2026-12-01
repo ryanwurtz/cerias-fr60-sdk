@@ -48,7 +48,7 @@ for dir in "${dirs[@]}"; do
     echo "Decompiling $folder ($format)"
     .tools/ghidra/support/analyzeHeadless "$PWD/ghidra_proj" "fr60-test/$folder" \
         -import "$image" -overwrite "${loader[@]}" -processor FR:BE:32:60 -cspec gcc \
-        -scriptPath "$PWD/fr60/ghidra_scripts" -preScript ConfigureAnalysis.java \
+        -scriptPath "$PWD/fr60/ghidra_scripts" -preScript ConfigureAnalysis.java "$format" \
         -preScript ImportMmio.java "$PWD/fr60/ghidra_scripts/boards/mb91f467ba.xml" \
         "${seed[@]}" -postScript ExportDecompiled.java \
         "$out/decomp.c" "$out/disassembly.S" "$out/p-code.txt"

@@ -1,0 +1,5 @@
+<opinions>
+    <constraint loader="Executable and Linking Format (ELF)" compilerSpecID="gcc">
+        <constraint primary="84" processor="FR" endian="big" size="32" variant="60"/>
+    </constraint>
+</opinions>
