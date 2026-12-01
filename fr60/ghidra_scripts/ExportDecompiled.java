@@ -6,9 +6,13 @@ import java.nio.file.Files;
 import java.util.*;
 import java.util.regex.Pattern;
 
+import ghidra.app.decompiler.ClangVariableToken;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.script.GhidraScript;
+import ghidra.app.util.bin.FileBytesProvider;
+import ghidra.app.util.bin.format.elf.ElfHeader;
+import ghidra.app.util.opinion.ElfLoader;
 import ghidra.program.model.address.AddressSet;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.data.*;
@@ -139,7 +143,29 @@ public class ExportDecompiled extends GhidraScript {
         return "#define " + symbol.getName() + " (*(volatile " + type + " *)" + literal + ")\n";
     }
 
+    private Map<String, Long> read_elf_address_labels() throws Exception {
+        Map<String, Long> labels = new HashMap<>();
+        if (!ElfLoader.ELF_NAME.equals(currentProgram.getExecutableFormat())) {return labels;}
+
+        var files = currentProgram.getMemory().getAllFileBytes();
+        if (files.isEmpty()) {return labels;}
+        try (var provider = new FileBytesProvider(files.get(0))) {
+            var elf = new ElfHeader(provider, this::println);
+            elf.parse();
+            for (var table : elf.getSymbolTables()) {
+                for (var symbol : table.getSymbols()) {
+                    if (symbol.isGlobal() && symbol.isNoType() && symbol.getSize() == 0 &&
+                        symbol.getSectionHeaderIndex() != 0) {
+                        labels.put(symbol.getNameAsString(), symbol.getValue());
+                    }
+                }
+            }
+        }
+        return labels;
+    }
+
     private String emit_c(AddressSetView addresses, Map<String, String> macros) throws Exception {
+        var addressLabels = read_elf_address_labels();
         Set<String> declarations = new LinkedHashSet<>();
         Set<String> prototypes = new LinkedHashSet<>();
         StringBuilder bodies = new StringBuilder();
@@ -170,8 +196,26 @@ public class ExportDecompiled extends GhidraScript {
                 prototypes.add(decompiled.getSignature().strip().replaceFirst(";\\s*$", "") + ";");
                 bodies.append(decompiled.getC()).append("\n\n");
 
+                var highFunction = result.getHighFunction();
+                Set<Long> renderedLabelAddresses = new HashSet<>();
+                Set<String> renderedNames = new HashSet<>();
+                if (!addressLabels.isEmpty()) {
+                    var tokens = result.getCCodeMarkup().tokenIterator(true);
+                    while (tokens.hasNext()) {
+                        if (!(tokens.next() instanceof ClangVariableToken token)) {continue;}
+                        String name = token.getText();
+                        renderedNames.add(name);
+                        Long address = addressLabels.get(name);
+                        if (address == null) {continue;}
+                        var symbol = token.getHighSymbol(highFunction);
+                        if (symbol != null && !symbol.isGlobal()) {continue;}
+                        renderedLabelAddresses.add(address);
+                        declarations.add("extern unsigned char " + name + ";");
+                    }
+                }
+
                 //parse global defs
-                var symbols = result.getHighFunction().getGlobalSymbolMap().getSymbols();
+                var symbols = highFunction.getGlobalSymbolMap().getSymbols();
                 while (symbols.hasNext()) {
                     monitor.checkCancelled();
                     var symbol = symbols.next();
@@ -181,6 +225,10 @@ public class ExportDecompiled extends GhidraScript {
                     var storage = symbol.getStorage();
                     if (storage.isMemoryStorage() && currentProgram.getFunctionManager().getFunctionAt(
                         storage.getFirstVarnode().getAddress()) != null) {continue;}
+                    if (addressLabels.containsKey(name) && renderedNames.contains(name)) {continue;}
+                    if (name.startsWith("EXT_") && !renderedNames.contains(name) &&
+                        storage.isMemoryStorage() && renderedLabelAddresses.contains(
+                            storage.getFirstVarnode().getOffset())) {continue;}
 
                     //emit macro if this is an MMIO symbol
                     String macro = emit_mmio_macro(symbol);
@@ -264,14 +312,27 @@ public class ExportDecompiled extends GhidraScript {
         //stdbool.h supplies bool, true and false; omit Ghidra's conflicting typedef
         String typeDeclarations = declarations.toString().replaceAll(
             "(?m)^typedef\\s+unsigned\\s+char\\s+bool\\s*;\\h*\\R?", "");
-
         Map<String, String> mmioMacros = new LinkedHashMap<>();
         String code = emit_c(cExportAddresses, mmioMacros);
         String concatHelpers = emit_concat_helpers(code);
 
+        // DataTypeWriter inlines callback signatures in fields but omits these named aliases.
+        Set<String> callbackNames = new HashSet<>();
+        var callbackReferences = Pattern.compile("\\b_func_\\w+\\b").matcher(code);
+        while (callbackReferences.find()) {
+            callbackNames.add(callbackReferences.group());
+        }
+        Set<String> functionTypes = new LinkedHashSet<>();
+        for (DataType type : exportedTypes) {
+            if (type instanceof FunctionDefinition signature && callbackNames.contains(signature.getName())) {
+                functionTypes.add("typedef " + signature.getPrototypeString(false) + ";");
+            }
+        }
+
         String macros = String.join("", mmioMacros.values());
         Files.writeString(dcmpFile.toPath(), "#include <stdbool.h>\n\n" + typeDeclarations +
-            "\n\n" + concatHelpers + macros + "\n" + code, StandardCharsets.UTF_8);
+            "\n" + String.join("\n", functionTypes) + "\n\n" +
+            concatHelpers + macros + "\n" + code, StandardCharsets.UTF_8);
 
         //export all instructions and raw pcode
         try (PrintWriter asm = new PrintWriter(asmFile); PrintWriter pcode = new PrintWriter(pcodeFile)) {
