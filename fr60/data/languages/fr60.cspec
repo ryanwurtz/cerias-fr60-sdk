@@ -102,6 +102,8 @@
     			<register name="r12"/>
     			<register name="AC"/>
     			<register name="RP"/>
+				<register name="MDH"/>
+				<register name="MDL"/>
       		</killedbycall>
       		<returnaddress>
       			<register name="RP"/>
