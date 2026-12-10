@@ -112,6 +112,10 @@
     			<register name="RP"/>
 				<register name="MDH"/>
 				<register name="MDL"/>
+				<register name="C"/>
+    			<register name="V"/>
+				<register name="Z"/>
+				<register name="N"/>
       		</killedbycall>
       		<returnaddress>
       			<register name="RP"/>

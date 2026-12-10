@@ -6,6 +6,7 @@ define space register type=register_space size=1;
 
 define register offset=0x00 size=4 [ r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 AC FP SP];
 define register offset=0x40 size=4 [ PC PS TBR RP SSP USP MDH MDL];
+define register offset=0x60 size=1 [ N Z V C];
 
 #aliases for PS
 define bitrange 
@@ -17,10 +18,10 @@ T=PS[8,1]
 D0=PS[9, 1]
 D1=PS[10,1]
 #aliases for CCR
-C=PS[0,1]
-V=PS[1,1]
-Z=PS[2,1]
-N=PS[3,1]
+# C=PS[0,1] # now stored as separate regs to match killedbycall requirements for gcc-fr30
+# V=PS[1,1]
+# Z=PS[2,1]
+# N=PS[3,1]
 I=PS[4,1]
 S=PS[5,1];
 

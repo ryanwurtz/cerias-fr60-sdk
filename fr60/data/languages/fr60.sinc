@@ -147,7 +147,7 @@ macro swap_sp_bank() {
 	<done>
 }
 
-# The selector is the encoded Rs number. The attached operand is its value.
+# special reg read/write helpers
 macro read_rs(selector, src, dest) {
 	local rs_code:1 = selector;
 	if ((rs_code == 2 && S == 0) || (rs_code == 3 && S == 1)) goto <active>;
@@ -172,22 +172,36 @@ macro write_rs(selector, src, dest) {
 	<done>
 }
 
+# program status read/write helpers
+macro read_ps(dest) {
+	PS = PS & 0x001f0730;
+	PS[0,1] = C;
+	PS[1,1] = V;
+	PS[2,1] = Z;
+	PS[3,1] = N;
+	dest = PS;
+}
+
 macro write_ps(value) {
     local oldilm:1 = ILM;
     local forcebit:1 = (oldilm >= 16);
     local mask:4 = zext(forcebit) << 20;
+    local newps:4 = value & 0x001f073f;
 
 @ifndef SIMPLE_STACK
-    local newps:4 = value;
 	if (((PS ^ newps) & 0x20) == 0) goto <skip>;
 	swap_sp_bank();
 	<skip>
-    PS = newps | mask;
-@else
-    PS = value | mask;
 @endif
+    PS = newps | mask;
+
+	C = PS[0,1];
+	V = PS[1,1];
+	Z = PS[2,1];
+	N = PS[3,1];
 }
 
+#ccr flag helpers
 macro set_nz(result) {
 	N = (result s< 0);
 	Z = (result == 0);
@@ -431,21 +445,17 @@ macro right_setc(shift, dest) {
 }
 
 :ANDCCR "#"^u8 is op8=0x83 & u8 {
-@ifdef SIMPLE_STACK
-	CCR = CCR & u8;
-@else
+	local old_ps:4;
 	local operand:1 = u8;
-	write_ps(PS & (0xffffff00 | zext(operand)));
-@endif
+	read_ps(old_ps);
+	write_ps(old_ps & (0xffffff00 | zext(operand)));
 }
 
 :ORCCR "#"^u8 is op8=0x93 & u8 {
-@ifdef SIMPLE_STACK
-	CCR = CCR | u8;
-@else
+	local old_ps:4;
 	local operand:1 = u8;
-	write_ps(PS | zext(operand));
-@endif
+	read_ps(old_ps);
+	write_ps(old_ps | zext(operand));
 }
 
 :EXTSB ri is op12=0x978 & ri {	
@@ -757,8 +767,10 @@ macro right_setc(shift, dest) {
 }
 
 :ST "PS, @-SP" is op16=0x1790 {
+	local saved_ps:4;
+	read_ps(saved_ps);
 	SP = SP - 4;
-	*:4 SP = PS;
+	*:4 SP = saved_ps;
 }
 
 :STH ri, "@"^rj is op8=0x15 & rj & ri {
@@ -798,7 +810,7 @@ macro right_setc(shift, dest) {
 }
 
 :MOV "PS", ri is op12=0x171 & ri {
-	ri = PS;
+	read_ps(ri);
 }
 
 :MOV ri, rsh is op8=0xB3 & rsh & rsh_num & ri {
@@ -1044,9 +1056,11 @@ stm1_list: stm_r9 is stm_r9 & storebit0=0 { build stm_r9; }
 }
 
 macro push_interrupt_frame() {
+	local saved_ps:4;
+	read_ps(saved_ps);
 @ifdef SIMPLE_STACK
 	SP = SP - 4;
-	*:4 SP = PS;
+	*:4 SP = saved_ps;
 	SP = SP - 4;
 	*:4 SP = inst_next;
 @else
@@ -1057,7 +1071,7 @@ macro push_interrupt_frame() {
 
 	<push>
 	frame = frame - 4;
-	*:4 frame = PS;
+	*:4 frame = saved_ps;
 	frame = frame - 4;
 	*:4 frame = inst_next;
 
